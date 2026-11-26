@@ -218,15 +218,20 @@ def draw_ship(cv, x, y, w, h):
     # hull
     cv.fill_rect(x + 14, y + h - 46, w - 28, 20, (26, 34, 64))
     cv.fill_rect(x + 14, y + h - 26, w - 28, 4, (179, 39, 30))
-    # containers
+    # containers (clamped to the picture band so they never rise above it)
+    cont_top = max(y + 2, y + h - 78)
+    cont_h = (y + h - 46) - cont_top
     for i, col in enumerate([(179, 39, 30), (46, 95, 163), (217, 123, 41),
                              (30, 132, 73), (125, 60, 152)]):
         cx = x + 24 + i * 52
-        cv.fill_rect(cx, y + h - 78, 46, 32, col)
-        cv.fill_rect(cx, y + h - 78, 46, 3, (255, 255, 255))
-    # bridge tower
-    cv.fill_rect(x + w - 58, y + h - 104, 34, 58, (240, 240, 240))
-    cv.fill_rect(x + w - 58, y + h - 104, 34, 8, (26, 34, 64))
+        cv.fill_rect(cx, cont_top, 46, cont_h, col)
+        cv.fill_rect(cx, cont_top, 46, 3, (255, 255, 255))
+    # bridge tower (clamped to the picture band; it used to rise 40px
+    # above the band and its near-white face covered the KPI ticker)
+    tower_top = max(y + 2, y + h - 104)
+    tower_h = (y + h - 46) - tower_top
+    cv.fill_rect(x + w - 58, tower_top, 34, tower_h, (240, 240, 240))
+    cv.fill_rect(x + w - 58, tower_top, 34, min(8, tower_h), (26, 34, 64))
     # waves
     for i in range(6):
         wx = x + 10 + i * 52
@@ -241,15 +246,24 @@ def draw_bars(cv, x, y, w, h):
     cv.fill_rect(x + 12, y + 10, 2, h - 24, INK)
     heights = [26, 44, 34, 58, 46, 68, 54]
     cols = [(46, 95, 163)] * 4 + [(179, 39, 30)] * 3
+    # scale the bars to fit the band: the tallest bar used to be 68px in
+    # a 44px band, so it rose above the card and covered the summary of
+    # the card above ("DE" of "OUTSIDE"). Narrow the step on small cards
+    # so the bars stay inside the band horizontally too.
+    bscale = (h - 20) / 68.0
+    bstep = min(40, (w - 58) // 6)
     for i, (bh, col) in enumerate(zip(heights, cols)):
-        bx = x + 24 + i * 40
+        bh = max(4, int(bh * bscale))
+        bx = x + 24 + i * bstep
         cv.fill_rect(bx, y + h - 16 - bh, 26, bh, col)
-    # red down arrow
+    # red down arrow, scaled to fit the band (it used to run past the
+    # bottom of a 44px band into the tag row)
+    ascale = min(1.0, (h - 14) / 48.0)
     ax = x + w - 74
-    cv.fill_rect(ax, y + 12, 8, 34, RED)
-    cv.fill_rect(ax - 8, y + 40, 24, 8, RED)
-    cv.fill_rect(ax - 4, y + 48, 16, 6, RED)
-    cv.fill_rect(ax, y + 54, 8, 6, RED)
+    cv.fill_rect(ax, y + int(12 * ascale), 8, int(34 * ascale), RED)
+    cv.fill_rect(ax - 8, y + int(40 * ascale), 24, int(8 * ascale), RED)
+    cv.fill_rect(ax - 4, y + int(48 * ascale), 16, int(6 * ascale), RED)
+    cv.fill_rect(ax, y + int(54 * ascale), 8, int(6 * ascale), RED)
 
 
 def draw_bolt(cv, x, y, w, h):
@@ -330,18 +344,28 @@ def draw_chip(cv, x, y, w, h):
     cv.fill_rect(x + 18, y + 10, 70, h - 20, (26, 34, 64))
     for i in range(4):
         ry = y + 16 + i * 18
+        if ry + 12 > y + h - 2:
+            break  # lower units used to run past the band onto the headline
         cv.fill_rect(x + 26, ry, 54, 12, (46, 95, 163))
         cv.fill_rect(x + 30, ry + 4, 10, 4, (120, 220, 120))
-    # chip
-    cx, cy = x + w - 96, y + h // 2 - 26
-    cv.fill_rect(cx, cy, 52, 52, (179, 39, 30))
-    cv.fill_rect(cx + 12, cy + 12, 28, 28, (246, 241, 231))
-    cv.fill_rect(cx + 20, cy + 20, 12, 12, (179, 39, 30))
-    for i in range(3):
-        cv.fill_rect(cx + 10 + i * 16, cy - 8, 6, 8, (26, 34, 64))
-        cv.fill_rect(cx + 10 + i * 16, cy + 52, 6, 8, (26, 34, 64))
-        cv.fill_rect(cx - 8, cy + 10 + i * 16, 8, 6, (26, 34, 64))
-        cv.fill_rect(cx + 52, cy + 10 + i * 16, 8, 6, (26, 34, 64))
+    # chip, sized to fit the band (a 52px chip in a 44px band stuck out
+    # above the card and its pins crossed into the tag row)
+    cs = min(52, h - 8)
+    cx, cy = x + w - 96, y + (h - cs) // 2
+    cv.fill_rect(cx, cy, cs, cs, (179, 39, 30))
+    inset = cs * 12 // 52
+    cv.fill_rect(cx + inset, cy + inset, cs - 2 * inset, cs - 2 * inset,
+                 (246, 241, 231))
+    c2 = cs * 20 // 52
+    cv.fill_rect(cx + c2, cy + c2, cs - 2 * c2, cs - 2 * c2, (179, 39, 30))
+    pin_room = (h - cs) // 2
+    if pin_room >= 5:
+        pl = min(8, pin_room - 2)
+        for i in range(3):
+            cv.fill_rect(cx + 10 + i * 16, cy - pl, 6, pl, (26, 34, 64))
+            cv.fill_rect(cx + 10 + i * 16, cy + cs, 6, pl, (26, 34, 64))
+            cv.fill_rect(cx - pl, cy + 10 + i * 16, pl, 6, (26, 34, 64))
+            cv.fill_rect(cx + cs, cy + 10 + i * 16, pl, 6, (26, 34, 64))
 
 
 def draw_sun(cv, x, y, w, h):
