@@ -712,7 +712,8 @@ def build():
 
 
 def main():
-    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.png")
+    outdir = os.environ.get("MAKEFUN_OUTPUT_DIR") or ("/output" if os.path.exists("/output") else "./output")
+    out = os.path.join(outdir, "entry.png")
     cv = build()
     size = write_png(cv, out)
     print("wrote", out, size, "bytes")
